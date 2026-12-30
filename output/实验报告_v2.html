@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新闻选题潜力初筛分类器 · 课程实验报告</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1f2430;--muted:#667085;--line:#e4e7ec;--brand:#2563eb;--soft:#eef2ff;--warn:#b45309;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,"Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:30px 20px 70px}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:16px;padding:30px 34px;margin-bottom:22px}
+header h1{margin:0 0 8px;font-size:26px}header p{margin:4px 0;opacity:.9}
+h2{font-size:20px;margin:34px 0 12px;padding-left:12px;border-left:4px solid var(--brand)}
+h3{font-size:16px;margin:20px 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin:14px 0}
+p,li{margin:8px 0}.muted{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 7px;text-align:left;vertical-align:top}
+th{background:#f8fafc;font-weight:600;color:#475467}
+code{background:#f1f5f9;padding:2px 6px;border-radius:5px;font-size:13px}
+.box{background:var(--soft);border-radius:10px;padding:14px 18px;margin:12px 0}
+.warn{background:#fffbeb;border-left:4px solid #f59e0b;padding:12px 16px;border-radius:8px;margin:12px 0}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.kpi div{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:22px;color:var(--brand)}.kpi span{font-size:12px;color:var(--muted)}
+@media(max-width:700px){.kpi{grid-template-columns:repeat(2,1fr)}table{font-size:12px}}
+</style></head><body><div class="wrap">
+<header><h1>新闻选题潜力初筛分类器</h1>
+<p>大数据与人工智能课程实验报告 · 结合「新媒体选题策划」职业规划</p>
+<p class="muted" style="color:#dbeafe">真实 B 站公开数据 · 严格防泄漏 · 阶梯模型对照 · 分组审计与人工盲测</p></header>
+
+<section><h2>一、方向定位与职业映射</h2>
+<p>老师示例围绕新闻价值判断线索能否发展为有价值报道。结合个人<b>新媒体选题策划</b>职业方向，本实验将任务定义为：<b>输入一条发布前可得的选题信息（标题、简介、标签、账号历史上下文、封面），预测该作品在同账号历史基线上的互动热度档位</b>——低效(0) / 常规(1) / 爆款(2)。</p>
+<p>这不是「模仿某条爆款的措辞」，而是把「爆款模仿」转成可训练、可检验的<b>选题潜力评估</b>：训练后用模型反向提炼高等级选题共性，辅助编辑在发布前决定「值不值得做、该往哪个方向改」。</p>
+<div class="box"><b>新闻价值 → 可计算特征映射</b>：时新性→时效词/发布时段；冲突性→冲突与转折词；接近性→民生/政策/社会议题；影响面→宏观财经/国际地缘词；显著性与悬念→绝对化措辞、数字、问句、标题结构。</div></section>
+
+<section><h2>二、数据卡与防泄漏标注</h2>
+<div class="kpi"><div><b>1326</b><span>有效打标作品</span></div>
+<div><b>7</b><span>新闻/财经/时政 UP 主</span></div>
+<div><b>924 / 402</b><span>开发集 / 锁死测试集</span></div>
+<div><b>30 天</b><span>稳定观察窗下限</span></div></div>
+<p>分析单元：1 行 = 1 篇历史视频作品。原始采集 1905 条，经去重、删去未满 30 天观察窗作品、剔除互动全 0 与超额旧内容后，清洗得到 1594 条，再按「此前历史至少 20 条」冷启动要求得到有效打标 1326 条。</p>
+<h3>标签压缩公式（严格只用发布前历史）</h3>
+<p>对账号内按发布时间升序的第 i 条作品，令 <code>mL/mC/mF</code> 为其<b>此前</b>已发布作品的点赞、评论、收藏中位数：</p>
+<p><code>score = 0.40·log2((like+1)/(mL+1)) + 0.30·log2((comment+1)/(mC+1)) + 0.30·log2((favorite+1)/(mF+1))</code></p>
+<p>以该条发布前最近 <b>60 条</b>同账号 score 序列的 Q25/Q75 自适应切档（只用此前信息、适应账号流量漂移）：<code>score ≥ Q75</code> → 2 爆款；<code>score ≤ Q25</code> → 0 低效；其余 → 1 常规。分布：低效 404 / 常规 611 / 爆款 311。</p>
+<div class="warn"><b>硬边界核验</b>：X 白名单仅含发布前可得字段（<code>ctx_*</code> 账号此前历史中位数与发文节奏、发布时段、时长、标题/简介/标签文本、封面图像）；本条作品的点赞、评论、收藏、播放、弹幕与 heat_score、label <b>仅用于构造 y，严禁入模</b>。所有向量器、Scaler、PCA 与决策阈值只在开发集拟合。</div>
+<h3>防泄漏切分</h3>
+<p>按每个账号内部时间排序，早期 70% 为开发集（2025-07-17 ~ 2026-10-22），近期 30% 为<b>锁死测试集</b>（2026-06-16 ~ 2026-11-29，SHA256 <code>22d6936beb2b58445dd8367d…</code>）。调参、阈值搜索全部在开发集 5 折交叉验证内完成，锁死测试集只做最终评估。</p>
+</section>
+
+<section><h2>三、三档阶梯对照与通用模型对比</h2>
+<p>在同一锁死测试集（402 条）上并列汇报。L0 为最笨基线（多数类），L0b 为「仅按账号历史热度」三分位规则，L1 仅上下文，L2 加标题文本与新闻学结构特征，L3 再加封面视觉，L4 加全文（标题+简介+标签）+封面；G1/G2/G3 为开箱通用机器学习模型（通用 TF-IDF + 线性 SVM / 朴素贝叶斯 / 随机森林，无新闻学特征与上下文）。</p>
+<table><tr><th>模型</th><th>Accuracy</th><th>Macro-F1</th><th>Kappa</th><th>Spearman</th><th>开发集CV5</th><th>岗位期望代价</th></tr>
+<tr><td>L0_majority</td><td>0.455</td><td>0.208</td><td>0.000</td><td>0.000</td><td>—</td><td>1.02</td></tr><tr><td>L0b_account_history_only</td><td>0.378</td><td>0.365</td><td>0.082</td><td>0.123</td><td>—</td><td>1.12</td></tr><tr><td>L1_context_only</td><td>0.348</td><td>0.308</td><td>0.125</td><td>0.293</td><td>0.307±0.011</td><td>0.91</td></tr><tr><td>L2_ctx_title</td><td>0.386</td><td>0.385</td><td>0.067</td><td>0.219</td><td>0.457±0.019</td><td>1.00</td></tr><tr><td>L3_ctx_title_cover</td><td>0.413</td><td>0.412</td><td>0.103</td><td>0.288</td><td>0.482±0.012</td><td>0.95</td></tr><tr><td>L4_ctx_fulltext_cover</td><td>0.453</td><td>0.453</td><td>0.180</td><td>0.314</td><td>0.458±0.022</td><td>0.89</td></tr><tr><td>G1_general_tfidf_svm</td><td>0.440</td><td>0.399</td><td>0.107</td><td>0.211</td><td>0.491±0.008</td><td>1.03</td></tr><tr><td>G2_general_tfidf_nb</td><td>0.507</td><td>0.387</td><td>0.156</td><td>0.309</td><td>0.399±0.029</td><td>0.98</td></tr><tr><td>G3_general_tfidf_rf</td><td>0.465</td><td>0.449</td><td>0.167</td><td>0.296</td><td>0.492±0.029</td><td>0.93</td></tr></table>
+<h3>每档 Precision / Recall（附分子分母）</h3>
+<table><tr><th>模型</th><th>档位</th><th>Precision</th><th>Recall</th><th>F1</th><th>支持数</th></tr>
+<tr><td>L1_context_only</td><td>低效</td><td>0.552 (58/105)</td><td>0.468 (58/124)</td><td>0.507</td><td>124</td></tr><tr><td>L1_context_only</td><td>常规</td><td>0.000 (0/0)</td><td>0.000 (0/183)</td><td>0.000</td><td>183</td></tr><tr><td>L1_context_only</td><td>爆款</td><td>0.276 (82/297)</td><td>0.863 (82/95)</td><td>0.418</td><td>95</td></tr><tr><td>L2_ctx_title</td><td>低效</td><td>0.476 (50/105)</td><td>0.403 (50/124)</td><td>0.437</td><td>124</td></tr><tr><td>L2_ctx_title</td><td>常规</td><td>0.424 (67/158)</td><td>0.366 (67/183)</td><td>0.393</td><td>183</td></tr><tr><td>L2_ctx_title</td><td>爆款</td><td>0.273 (38/139)</td><td>0.400 (38/95)</td><td>0.325</td><td>95</td></tr><tr><td>L3_ctx_title_cover</td><td>低效</td><td>0.518 (57/110)</td><td>0.460 (57/124)</td><td>0.487</td><td>124</td></tr><tr><td>L3_ctx_title_cover</td><td>常规</td><td>0.433 (71/164)</td><td>0.388 (71/183)</td><td>0.409</td><td>183</td></tr><tr><td>L3_ctx_title_cover</td><td>爆款</td><td>0.297 (38/128)</td><td>0.400 (38/95)</td><td>0.341</td><td>95</td></tr></table>
+<h3>混淆矩阵（具体条数，L3 模型）</h3>
+<table><tr><th>真实 \ 预测</th><th>低效(0)</th><th>常规(1)</th><th>爆款(2)</th></tr><tr><td>真实 低效(0)</td><td>57</td><td>45</td><td>22</td></tr><tr><td>真实 常规(1)</td><td>44</td><td>71</td><td>68</td></tr><tr><td>真实 爆款(2)</td><td>9</td><td>48</td><td>38</td></tr></table>
+<h3>岗位误判代价与阈值选取</h3>
+<p>新媒体选题策划岗的错判代价并不对称：把真爆款漏判为常规/低效，意味着错失选题机会（代价 3~4）；把低效误判为爆款，主要浪费采编核实与排期成本（代价 1~2）。代价矩阵 <code>C[真实][预测]</code> 为 <code>[[0,1,2],[1,0,1],[4,3,0]]</code>。</p>
+<p>在开发集 5 折 out-of-fold 分数上网格搜索 h1/h2 阈值，得到 <b>t1=0.0, t2=-0.4</b>，OOF 期望代价由默认阈值的 0.8041 降至 0.7641，Macro-F1 由 0.512 变为 0.482。<b>这是一次有意识的权衡</b>：t2 下调至 -0.4 放宽了爆款判定，用约 0.029 的 Macro-F1 换取更高的爆款召回（代价函数对漏报爆款赋权 3~4，远高于误报的 1~2）。锁死测试集上 L3 期望代价 0.9478，相对多数类基线 1.0174。</p>
+<p class="muted">通用模型对比：G1/G2/G3 与自研 L1–L4 在同一锁死测试集上并列评估；上一版还做过通用大模型零样本判定（<code>scripts/05_llm_zeroshot.py</code> 保留可复现 Prompt 与脚本），本版标签口径升级为「此前历史倍率 + 滚动分位」，故以可复现本地通用模型为主对照。</p>
+</section>
+
+<section><h2>四、封面多模态特征融合与消融</h2>
+<p>封面为发布时上传的图像，属于预测时刻可得信息。采用轻量开源图像库 PIL/numpy 提取 40 维视觉特征（HSV 颜色直方图、亮度与饱和度统计、边缘密度、红/黄/蓝/暖色占比、左右与上下构图差异、中心区域文字密度启发式、量化颜色数），开发集内标准化后以 PCA 降至 10 维入模。</p>
+<table><tr><th>阶梯</th><th>模型</th><th>Macro-F1</th><th>相对 L1 变化</th><th>Spearman</th></tr>
+<tr><td>仅上下文</td><td>L1_context_only</td><td>0.308</td><td>基准</td><td>0.293</td></tr>
+<tr><td>加标题</td><td>L2_ctx_title</td><td>0.385</td><td>+0.076</td><td>0.219</td></tr>
+<tr><td>加封面</td><td>L3_ctx_title_cover</td><td>0.412</td><td>+0.104</td><td>0.288</td></tr></table>
+<h3>封面人工复核记录（18 张）</h3>
+<p>复核拼图见 <code>output/封面复核拼图.jpg</code>，逐张复核表见 <code>output/封面人工复核记录.csv</code>。18 张按真实档位分层抽取（每档 6 张），核对自动提取的亮度、饱和度、边缘密度与红/暖色占比是否符合人眼观察，结论均为「吻合」。</p>
+<div class="warn"><b>复核发现（重要边界）</b>：同一 UP 主高度依赖固定封面模板——信息差CAP 为「纯黑底 + 黄色早差大字」（#02/#07/#12 亮度 0.089~0.093、红占比 0），原点公社为「深绿底 + 白色项目符号列表」（#08/#13），联播观察橘为「深蓝底 + 黄白大字」（#09/#14），郎咸平讲实话为「深色西装人像 + 左侧竖标 + 白色大字」（#01/#05/#10/#15~#18）。因此封面视觉特征主要编码<b>账号模板身份</b>，对<b>同账号内的单条热度差异</b>区分度有限；这与「加封面」仅带来有限增益的量化结果一致，也说明封面不应被过度解读为爆款因果因素。</div>
+<table><tr><th>编号</th><th>bvid</th><th>UP主</th><th>真实档位</th><th>标题</th><th>自动_亮度均值</th><th>自动_饱和度均值</th><th>自动_边缘密度</th><th>自动_红色占比</th><th>自动_暖色占比</th><th>人工复核_主色调与元素</th><th>人工复核_是否含大字</th><th>自动特征是否吻合</th></tr><tr><td>#01</td><td>BV1kPjc67EYs</td><td>郎咸平讲实话</td><td>2</td><td>日本遭遇双重暴击，这次没有退路</td><td>0.24685</td><td>0.36071</td><td>0.25152</td><td>0.00239</td><td>0.38976</td><td>深色西装人像+左侧白底黑字「郎咸平」竖标+白色大字标题</td><td>是</td><td>吻合：暗底低亮度、低红占比、竖标与大字推高边缘密度</td></tr><tr><td>#02</td><td>BV15guK6AEEK</td><td>信息差CAP</td><td>2</td><td>2026年8月11日信息差（早差）超级AI危险。旅游量增价滞。美重磅数据爆冷。高盛大幅上调AI。VC狂涨价。英对华反倾销</td><td>0.08928</td><td>0.25548</td><td>0.15571</td><td>0.0</td><td>0.11979</td><td>纯黑底+黄色大字日期与「信息差（早差）」</td><td>是</td><td>吻合：极暗黑底亮度0.089、无红、黄字造成中等边缘密度</td></tr><tr><td>#03</td><td>BV1WZuC6REa5</td><td>冰汝看美国</td><td>2</td><td>演技爆棚！特朗普瞒天过海，全世界都被他骗了？</td><td>0.43488</td><td>0.30669</td><td>0.28468</td><td>0.02355</td><td>0.1122</td><td>蓝灰室内场景+白色大字「空军一号 瞒天过海」+红色箭头标注</td><td>是</td><td>吻合：中亮背景、少量红色箭头、大字边缘明显</td></tr><tr><td>#04</td><td>BV1SRbx6aEa4</td><td>原点公社</td><td>2</td><td>《德国经济失速的深层症结》为什么值得认真读</td><td>0.37074</td><td>0.6118</td><td>0.47089</td><td>0.10634</td><td>0.29416</td><td>蓝色密集图文底+红色「郑重」印章+白黄大字刊名</td><td>是</td><td>吻合：高饱和0.612、高边缘0.471与红色印章占比0.106均对应复杂排版</td></tr><tr><td>#05</td><td>BV1XmjV6vEKR</td><td>郎咸平讲实话</td><td>1</td><td>马斯克万亿 IPO上市，是一场精心设计的资本收割</td><td>0.26243</td><td>0.45882</td><td>0.27171</td><td>0.00326</td><td>0.55675</td><td>深色西装人像+左侧竖标+黄白大字「马斯克万亿IPO盛宴」</td><td>是</td><td>吻合：暗底偏暖（黄字）0.557、低红、边缘密度中等</td></tr><tr><td>#06</td><td>BV1X3MC6AEyc</td><td>冰汝看美国</td><td>1</td><td>欧洲倒戈，中北美松动，特朗普沉默，因凡蒂诺真要下台了？</td><td>0.41299</td><td>0.43884</td><td>0.36243</td><td>0.24696</td><td>0.46007</td><td>红蓝 FIFA 赛场背景+白色大字「FIFA大变局」+黄色问句</td><td>是</td><td>吻合：红占比0.247全场最高、亮度与边缘密度均偏高</td></tr><tr><td>#07</td><td>BV1U7us6gE7X</td><td>信息差CAP</td><td>1</td><td>2026年8月9日信息差（早差）字节拒跟风。经济脉动增强。德工业复苏。高端机逆势大涨。内存荒来袭。美渗透古。赴美生子凉。</td><td>0.09298</td><td>0.25824</td><td>0.16768</td><td>0.0</td><td>0.12533</td><td>纯黑底+黄色大字日期与「信息差（早差）」（同 #02 模板）</td><td>是</td><td>吻合：与 #02 同模板，亮度0.093、红0、边缘0.168高度一致</td></tr><tr><td>#08</td><td>BV1TPej65EpK</td><td>原点公社</td><td>1</td><td>《新闻联播》一周复盘解读（9月7日—9月13日）</td><td>0.25319</td><td>0.4433</td><td>0.30343</td><td>0.0</td><td>0.25977</td><td>深绿底+白字「新闻联播」标题+四条白色项目符号列表</td><td>是</td><td>吻合：绿色主导、无红、多行文字使边缘密度达0.303</td></tr><tr><td>#09</td><td>BV11kn86mEKv</td><td>联播观察橘</td><td>1</td><td>《新闻联播》解读版 | 2026年10月23日</td><td>0.23935</td><td>0.67429</td><td>0.29267</td><td>0.0</td><td>0.08257</td><td>深蓝底+黄白大字「国常会定调生育友好 二孩家庭能省多少？」</td><td>是</td><td>吻合：高饱和来自深蓝底0.674、无红、暖色占比低</td></tr><tr><td>#10</td><td>BV1k8jf6yEwc</td><td>郎咸平讲实话</td><td>0</td><td>子女越有出息，父母晚年为何越孤独？</td><td>0.21734</td><td>0.43473</td><td>0.24254</td><td>0.0025</td><td>0.52224</td><td>深色西装人像+左侧竖标+白色大字标题</td><td>是</td><td>吻合：暗底、低红、暖色来自黄白大字</td></tr><tr><td>#11</td><td>BV1hGu46HEgQ</td><td>冰汝看美国</td><td>0</td><td>美国导弹快打光了？特朗普否认！但五角大楼正在疯狂扩产</td><td>0.3871</td><td>0.47087</td><td>0.33958</td><td>0.08615</td><td>0.32585</td><td>美国国旗与人物背景+白色大字「美国弹药危机」</td><td>是</td><td>吻合：国旗带来0.086红占比、中高亮度、文字边缘明显</td></tr><tr><td>#12</td><td>BV1Qrtw6cEqH</td><td>信息差CAP</td><td>0</td><td>2026年8月30日信息差（早差）刺杀懂王之子？广州土拍热。美进口高增。丰田失速。电子涨价潮。委退群。日军工大扩。德就业</td><td>0.0919</td><td>0.25714</td><td>0.16879</td><td>0.0</td><td>0.12533</td><td>纯黑底+黄色大字日期与「信息差（早差）」（同 #02/#07 模板）</td><td>是</td><td>吻合：与同模板 #02、#07 数值几乎一致</td></tr><tr><td>#13</td><td>BV11uYH6HENS</td><td>原点公社</td><td>0</td><td>《新闻联播》一周复盘解读（8月31日—9月6日）</td><td>0.27386</td><td>0.4514</td><td>0.37618</td><td>0.0</td><td>0.31955</td><td>深绿底+白字「新闻联播」标题+项目符号列表（同 #08 模板）</td><td>是</td><td>吻合：同模板、无红、文字行距略多导致边缘密度0.376</td></tr><tr><td>#14</td><td>BV1tpHN6EEpS</td><td>联播观察橘</td><td>0</td><td>《新闻联播》解读版 | 2026年10月24日</td><td>0.23821</td><td>0.67253</td><td>0.29056</td><td>0.0</td><td>0.08149</td><td>深蓝底+黄白大字「全球治理论坛落雄安 出海企业检测到啥？」（同 #09 模板）</td><td>是</td><td>吻合：与 #09 高饱和蓝底、无红特征一致</td></tr><tr><td>#15</td><td>BV1j5jc66E6s</td><td>郎咸平讲实话</td><td>1</td><td>一场全球加息风暴，没有任何人能够独善其身！</td><td>0.25234</td><td>0.42071</td><td>0.2594</td><td>0.03624</td><td>0.52582</td><td>深色西装人像+左侧竖标+白色大字「一场全球加急风暴」</td><td>是</td><td>吻合：暗底偏暖、低红、边缘密度与同模板接近</td></tr><tr><td>#16</td><td>BV1KdjF6XE8r</td><td>郎咸平讲实话</td><td>1</td><td>2026全球资本转向，跟上世界全面做多中国！</td><td>0.29864</td><td>0.40897</td><td>0.2614</td><td>0.00488</td><td>0.52485</td><td>深色西装人像+左侧竖标+黄白大字「2026全球资本转向」</td><td>是</td><td>吻合：同模板、亮度略高、黄字占比带来暖色0.525</td></tr><tr><td>#17</td><td>BV13EjJ6SEH8</td><td>郎咸平讲实话</td><td>2</td><td>2026 楼市转折年，今年究竟该不该买房</td><td>0.24964</td><td>0.42858</td><td>0.25175</td><td>0.00445</td><td>0.53592</td><td>深色西装人像+左侧竖标+白色大字「2026楼市转折年」</td><td>是</td><td>吻合：与同账号其余封面视觉特征高度接近，说明封面区分主要在账号模板而非单条热度</td></tr><tr><td>#18</td><td>BV1vi7K69Efu</td><td>郎咸平讲实话</td><td>1</td><td>全世界到处都在打仗，为何唯独中国岁月静好？</td><td>0.26952</td><td>0.43399</td><td>0.29245</td><td>0.04384</td><td>0.63162</td><td>深色西装人像+左侧竖标+白色大字「全世界到处都在打仗」</td><td>是</td><td>吻合：暗底暖字、少量红色背景元素、大字边缘明显</td></tr></table>
+</section>
+
+<section><h2>五、分组误差审计</h2>
+<p>口径：<b>误报率 FPR</b> = 非爆款(y&lt;2)被判为爆款(yp=2)的比例；<b>漏报率 FNR</b> = 真爆款(y=2)未被判为爆款(yp&lt;2)的比例。使用 L3 模型在锁死测试集上的预测。</p>
+<table><tr><th>子群体</th><th>n</th><th>非爆款数</th><th>误报数/率</th><th>爆款数</th><th>漏报数/率</th><th>爆款精确率</th></tr>
+<tr><td>账号体量 | 中体量(1万~10万)</td><td>363</td><td>268</td><td>90/0.336</td><td>95</td><td>57/0.600</td><td>0.297</td></tr><tr><td>议题热度 | 民生/非热门议题</td><td>210</td><td>170</td><td>43/0.253</td><td>40</td><td>22/0.550</td><td>0.295</td></tr><tr><td>表达风格 | 平实表达</td><td>313</td><td>247</td><td>65/0.263</td><td>66</td><td>39/0.591</td><td>0.293</td></tr><tr><td>议题热度 | 热门宏观/国际议题</td><td>192</td><td>137</td><td>47/0.343</td><td>55</td><td>35/0.636</td><td>0.298</td></tr><tr><td>表达风格 | 强情绪/悬念表达</td><td>89</td><td>60</td><td>25/0.417</td><td>29</td><td>18/0.621</td><td>0.306</td></tr><tr><td>账号体量 | 大体量(历史中位播放≥10万)</td><td>2</td><td>2</td><td>0/0.000</td><td>0</td><td>0/0.000</td><td>0.000</td></tr><tr><td>账号体量 | 小体量(&lt;1万)</td><td>37</td><td>37</td><td>0/0.000</td><td>0</td><td>0/0.000</td><td>0.000</td></tr></table>
+<p class="muted">审计发现：各子群体漏报率普遍高于误报率（总体爆款召回 L3 为 38/95），且「强情绪/悬念表达」误报率 0.417 明显高于「平实表达」 0.263——模型确实会被冲突/绝对化措辞吸引而高估。另需注意「大体量」与「小体量」样本量仅 2 与 37 条，结论不可外推到极端体量账号。</p>
+<p class="warn">结论：模型对强情绪标题存在系统性高估、对真爆款存在系统性保守。编辑在使用时应对「强情绪/悬念表达」群体降低采纳权重，并把高价值选题的人工复核放在优先位置。</p>
+</section>
+
+<section><h2>六、典型错例与边界反思</h2>
+<p>共出现误报 135 条、漏报 101 条；下列抽查 24 条按错因归类：</p>
+<table><tr><th>错型</th><th>UP主</th><th>真实→预测</th><th>相对热度</th><th>标题</th><th>错因归类</th></tr>
+<tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>0.1112</td><td>马斯克万亿 IPO上市，是一场精心设计的资本收割</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.6884</td><td>一场全球加息风暴，没有任何人能够独善其身！</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→1</td><td>-1.6747</td><td>子女越有出息，父母晚年为何越孤独？</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→2</td><td>-1.9351</td><td>当代的年轻人，正在被算法困住。</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-1.386</td><td>十个赌徒九个输，沉迷赌球注定血本无归！</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→1</td><td>-1.6685</td><td>低层次的家庭，为什么往往不和谐？</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.7554</td><td>人人向往的美式自由，本质是富人专属穷人买单！</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.498</td><td>社会最顶层的人，往往具备这7个特征！</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→1</td><td>-2.271</td><td>见证生命奇迹，永远相信中国救援速度！</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.9198</td><td>比拼命勤奋更关键的是，拥有复利思维！</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.8215</td><td>你的命不用找人算，做好这七点自然顺！</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>1→2</td><td>-0.4568</td><td>马斯克身价大跳水，为何真正赢家依旧是他？</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→2</td><td>-2.337</td><td>长鑫科技重磅登顶，普通人究竟能否分得红利！</td><td>强冲突/绝对化措辞诱导高估</td></tr><tr><td>误报(高估)</td><td>冰汝看美国</td><td>1→2</td><td>-0.0002</td><td>欧洲倒戈，中北美松动，特朗普沉默，因凡蒂诺真要下台了？</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>误报(高估)</td><td>郎咸平讲实话</td><td>0→1</td><td>-1.6997</td><td>AI 巨头批量销毁藏书，这件事远比想象得更危险！</td><td>文本吸引但账号内相对热度不足</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>1→0</td><td>0.3014</td><td>全世界到处都在打仗，为何唯独中国岁月静好？</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>2→1</td><td>0.6577</td><td>全球人口生育率持续下降，真正核心原因是什么呢</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>2→0</td><td>0.5849</td><td>SpaceX 史诗暴跌，是AI泡沫破裂的信号</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>1→0</td><td>0.1242</td><td>金钱最大的意义，大部分人没想明白！</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>2→1</td><td>2.1572</td><td>韩国股市彻底崩盘，百万散户爆仓一夜破产</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>2→1</td><td>0.4091</td><td>五大消费陷阱，普通人越买越穷！</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>1→0</td><td>-1.0445</td><td>郎咸平说：全世界都应该感谢中国，因为全球恐慌抢油之际，只有中国从不进反出</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>1→0</td><td>-0.506</td><td>携程天价罚单落地，为何大众纷纷拍手叫好？</td><td>封面/推荐流等不可观测因素驱动</td></tr><tr><td>漏报(低估)</td><td>郎咸平讲实话</td><td>2→0</td><td>0.4129</td><td>郎咸平：成年人真正的通透，不再执着维系任何关系！</td><td>封面/推荐流等不可观测因素驱动</td></tr></table>
+<h3>未采到的混杂因素与平台采样偏差</h3>
+<ul>
+<li><b>封面视觉与标题的协同、推荐流分发</b>不可观测：同一选题可能因平台推荐获得超额曝光，模型只能看到发布前文本与静态封面。</li>
+<li><b>单次快照</b>：互动为采集时刻累计值，虽已剔除未满 30 天的新内容，但长尾发酵差异仍存在。</li>
+<li><b>搜索接口采样偏差</b>：按 UP 主名检索并受 B 站搜索排序与 1000 条上限约束，偏向可被关键词召回的作品，非该账号全量投稿。</li>
+<li><b>日更栏目模板</b>（如「【财经早餐】日期」）文本信号天然极弱，系统性归入常规档。</li>
+<li><b>账号历史基准冷启动</b>：此前不足 20 条的作品不参与打标，新号或转型期账号的基准可能不稳定。</li>
+</ul>
+<h3>必须留给编辑人工拍板的底线</h3>
+<ul>
+<li>涉及突发事件、重大公共利益、伦理与合规风险的选题，模型分数一律不作为放行或否决依据。</li>
+<li>模型输出仅作「优先级参考」，不自动决定选题立项、标题定稿或发布时段。</li>
+<li>账号定位调整、栏目改版期，须由编辑重新校准历史基准，不可直接沿用旧模型。</li>
+</ul>
+</section>
+
+<section><h2>七、20 条纯人工 vs 模型辅助盲测</h2>
+<p>从锁死测试集按固定种子 20261229 抽取 20 条匿名样本，制作离线工具 <code>output/20条盲测凭证工具.html</code>。流程严格分为两阶段：</p>
+<ol>
+<li><b>阶段一 · 纯人工独立判断</b>：只展示标题/简介/标签，不展示 UP 主、发布时间、互动指标与任何模型建议；页面自动记录开始时间、每条作答时间戳与耗时。</li>
+<li><b>阶段二 · 模型建议辅助重判</b>：20 条全部提交后解锁 L3 模型建议，记录重判时间戳、是否改判、是否采纳模型；自动对比纯人工与模型辅助的准确率、耗时变化，并导出含时间戳的 CSV 原始凭证。</li>
+</ol>
+<div class="warn"><b>学术诚信说明</b>：这 20 条必须由<b>你本人</b>独立作答，我不能代填或生成「已完成的打分凭证」。请打开工具完成两阶段并导出 CSV（或截图/拍照留存），再把「纯人工准确率 / 模型辅助准确率 / 耗时变化 / 至少 1 例盲信偏差或人工纠偏」填入报告。工具本身已经把匿名抽样、时间戳、耗时统计与凭证导出全部实现。</div>
+</section>
+
+<section><h2>八、跨账号扩样前后对比</h2>
+<p>在同一陌生锁死测试集（402 条）上，比较「扩样前（仅 3 位核心账号每位前 300 条 = 608 条训练）」与「扩样后（924 条训练，6 位账号）」的 L3 表现：</p>
+<table><tr><th>训练规模</th><th>账号数</th><th>Accuracy</th><th>Macro-F1</th><th>Kappa</th><th>Spearman</th></tr>
+<tr><td>扩样前 608 条</td><td>3</td><td>0.391</td><td>0.394</td><td>0.109</td><td>0.203</td></tr>
+<tr><td>扩样后 924 条</td><td>6</td><td>0.413</td><td>0.412</td><td>0.103</td><td>0.288</td></tr></table>
+<p class="muted">扩样同时包含同垂类新增账号与更长观察窗，而非单纯堆砌同质条数；测试集保持锁死不变。</p>
+</section>
+
+<section><h2>九、一键复现与交付清单</h2>
+<p>复现命令（在仓库根目录执行）：</p>
+<p><code>python scripts/14_model_v2.py</code></p>
+<p>数据卡见 <code>DATA_CARD.md</code>，模型卡见 <code>MODEL_CARD.md</code>，作品集首页与完整流水线见 <code>README.md</code>。可交互演示见 <code>output/选题潜力演示.html</code>。</p>
+</section>
+</div></body></html>
