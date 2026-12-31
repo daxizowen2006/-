@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20条纯人工 vs 模型辅助盲测（带时间戳凭证）</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1f2430;--muted:#667085;--line:#e4e7ec;--brand:#2563eb;--ok:#16a34a;--warn:#d97706}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,"Microsoft YaHei",sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:26px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+.muted{color:var(--muted);font-size:13px}.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#eef2ff;color:#3730a3;margin-right:6px}
+button{border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;background:var(--brand);color:#fff;margin:4px 6px 4px 0}
+button.ghost{background:#eef2ff;color:#3730a3}button:disabled{opacity:.45;cursor:not-allowed}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.opt{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+.opt.sel{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.item-title{font-weight:600;font-size:15px}.meta{font-size:12px;color:var(--muted);margin-top:4px}
+.stage{display:none}.stage.on{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.badge{font-size:12px;padding:2px 7px;border-radius:6px;background:#fef3c7;color:#92400e}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+textarea{width:100%;height:88px;border:1px solid var(--line);border-radius:8px;padding:8px;font-family:inherit}
+</style></head><body><div class="wrap">
+<h1>20 条纯人工 vs 模型辅助盲测</h1>
+<p class="muted">匿名样本来自锁死测试集（随机种子 20261229）。<b>阶段一不得查看模型建议</b>；全部提交后阶段二才解锁模型建议并允许重判。页面自动记录每条作答时间戳与耗时，可导出 CSV 作为原始打分凭证。</p>
+<div class="card" id="ruleCard">
+<span class="pill">忙碌/低效=0</span><span class="pill">常规=1</span><span class="pill">爆款=2</span>
+<p style="margin:8px 0 0">判定标准：仅依据选题文本（标题/简介/标签）判断<b>相对该账号此前历史基线</b>的互动潜质。以同账号此前互动热度得分的滚动 Q25/Q75 为界：高于 Q75≈爆款，低于 Q25≈低效，其余为常规。岗位代价：漏报爆款（判0/1）比误报（把低效判2）更贵，请据此把握尺度。</p>
+</div>
+<div class="card">
+<b>开始时间：</b><span id="startTime" class="mono">—</span> &nbsp;
+<b>当前阶段：</b><span id="stageName">阶段一：纯人工独立判断</span> &nbsp;
+<b>已答：</b><span id="progress">0/20</span>
+</div>
+<div id="stage1" class="stage on"></div>
+<div class="card"><button id="goStage2" disabled>全部 20 条判完后，解锁模型建议进入阶段二</button></div>
+<div id="stage2" class="stage"></div>
+<div class="card" id="finishCard" style="display:none">
+<h2>对比结果与原始终止凭证</h2><div id="summary"></div>
+<p><button onclick="exportCSV()">导出带时间戳的打分凭证 CSV</button>
+<button class="ghost" onclick="window.print()">打印 / 另存 PDF</button></p>
+<textarea id="note" placeholder="在此记录至少 1 例盲信模型导致的偏差或人工纠偏（附编号）："></textarea>
+</div>
+</div>
+<script>
+const SAMPLES = [{"id": "T01", "title": "2026年11月16日 信息差（早差）巨头机器人团队解散。社融冰火两重天。美通胀降温。光谷地王。私募信心回暖。美取暖费大涨。全美停飞。俄媒被边缘化。驻日美军加价", "description": "一。巨头机器人团队解散。 二。社融冰火两重天。 三。美通胀降温。 四。光谷地王。 五。私募信心回暖。 六。美取暖费大涨。 七。全美停飞。 八。俄媒被边缘化。 九。驻日美军加价3倍。", "tag": "一觉醒来发生啥,信息gap,特朗普,信息,资讯,财经,人工智能,科技,全球,新闻", "label": 2, "model_pred": 1}, {"id": "T02", "title": "2026年11月13日 信息差（早差）黄仁勋离任？芯片出口高增。加加息。成都土拍冷。平头哥单飞。锂市寒冬微软施压懂王。菲内讧。某司信用降级。", "description": "一。黄仁勋离任？ 二。芯片出口高增。 三。加加息。 四。成都土拍冷。 五。平头哥单飞。 六。锂市寒冬。 七。微软施压懂王。 八。菲内讧。 九。某司信用降级。", "tag": "一觉醒来发生啥,信息gap,特朗普,信息,资讯,财经,人工智能,科技,全球,新闻", "label": 0, "model_pred": 1}, {"id": "T03", "title": "2026年9月9日 信息差（早差）美资加码日本。全球食品涨。欧通胀压力增。智能眼镜降。日狂甩美债。中美AI逆转。美参军还债潮。赴韩投诉爆表。比特币被盗。", "description": "一。美资加码日本。 二。全球食品涨。 三。欧通胀压力增。 四。智能眼镜降。 五。日狂甩美债。 六。中美AI逆转。 七。美参军还债潮。 八。赴韩投诉爆表。 九。比特币被盗。", "tag": "财经,人工智能,一觉醒来发生啥,信息gap,科技,特朗普,信息,资讯,全球,新闻", "label": 2, "model_pred": 1}, {"id": "T04", "title": "2026年10月2日 信息差（早差）日车销跌。经济止跌回升。法通胀意外降温。存储需求上调。广州土拍零溢价。中对巴牛加税。美军大裁员。英欲加欧盟。欧对华强硬升级。", "description": "一。日车销跌。 二。经济止跌回升。 三。法通胀意外降温。 四。存储需求上调。 五。广州土拍零溢价。 六。中对巴牛加税。 七。美军大裁员。 八。英欲加欧盟。 九。欧对华强硬升级。", "tag": "财经,一觉醒来发生啥,信息gap,特朗普,信息,资讯,人工智能,科技,全球,新闻", "label": 1, "model_pred": 1}, {"id": "T05", "title": "2026年9月2日信息差（早差）芒果为何涨停 。制造业回暖。港零售增缓。软件增收不增利。硅价触底。混元火爆。俄粮暴跌。贸易摩擦高位。机票价跳水。", "description": "一。芒果为何涨停 。 二。制造业回暖。 三。港零售增缓。 四。软件增收不增利。 五。硅价触底。 六。混元火爆。 七。俄粮暴跌。 八。贸易摩擦高位。 九。机票价跳水。", "tag": "一觉醒来发生啥,财经,信息gap,特朗普,信息,资讯,人工智能,科技,全球,新闻", "label": 2, "model_pred": 2}, {"id": "T06", "title": "2026年10月21晚。团播，高薪陷阱", "description": "团播，高薪陷阱", "tag": "直播录像,录屏", "label": 0, "model_pred": 2}, {"id": "T07", "title": "2026年9月3日信息差（早差）南昌土拍高溢价。PMI回升。全球经济新周期。零跑高增。兰桂坊机器人调酒。面板需求超预期。德电价飙。日韩芯片战。美电车放缓。", "description": "一。南昌土拍高溢价。 二。PMI回升。 三。全球经济新周期。 四。零跑高增。 五。兰桂坊机器人调酒。 六。面板需求超预期。 七。德电价飙。 八。日韩芯片战。 九。美电车放缓。", "tag": "一觉醒来发生啥,信息gap,特朗普,信息,财经,人工智能,科技,资讯,全球,新闻", "label": 1, "model_pred": 2}, {"id": "T08", "title": "2026年11月10日 信息差（早差）机器人待爆。通胀冷热分化。欧通胀报警。猴价高涨。显卡降价。老板乐观。谷歌巨额投马。中对美双反。互联网蓝皮书。", "description": "一。机器人待爆。 二。通胀冷热分化。 三。欧通胀报警。 四。猴价高涨。 五。显卡降价。 六。老板乐观。 七。谷歌巨额投马。 八。中对美双反。 九。互联网蓝皮书。", "tag": "财经,一觉醒来发生啥,信息gap,特朗普,信息,资讯,人工智能,科技,全球,新闻", "label": 2, "model_pred": 1}, {"id": "T09", "title": "《新闻联播》一周复盘解读（10月26日—11月1日）", "description": "10月28日，全国消费品以旧换新工作推进会召开，今年以旧换新带动销售额已经超过2万亿元。进入第三年，为什么政策反而从过去的加力扩围转向提质增效？有限的财政资金，接下来要重点引导什么？ 10月28日，新闻报道我国持续推进扩大进口战略。前三季度进口增长22.3%，但这次新闻为什么没有先讲进口数据，而是先讲两条国际航线？中国", "tag": "财经,青年用「财」图鉴,政策分析,时政热点,政策解读,申论,复盘,时政,经济,新闻联播", "label": 2, "model_pred": 1}, {"id": "T10", "title": "2026年8月18日信息差（早差）菲重创。货币数据出炉。新GDP惊艳。德国破产潮。清洁机器人爆。高市拜鬼。韩清算亲日派。美防空形同虚设。加游弃美。", "description": "一。菲重创。 二。货币数据出炉。 三。新GDP惊艳。 四。德国破产潮。 五。清洁机器人爆。 六。高市拜鬼。 七。韩清算亲日派。 八。美防空形同虚设。 九。加游弃美。", "tag": "财经,人工智能,科技,一觉醒来发生啥,信息gap,特朗普,信息,资讯,全球,新闻", "label": 1, "model_pred": 1}, {"id": "T11", "title": "中俄美首次会晤，前所未有的历史性一刻", "description": "", "tag": "郎咸平,美国,老外,中国,大国博弈", "label": 1, "model_pred": 2}, {"id": "T12", "title": "金钱最大的意义，大部分人没想明白！", "description": "", "tag": "财富思维,理财,投资,金钱,财经,郎咸平", "label": 1, "model_pred": 0}, {"id": "T13", "title": "《新闻联播》解读版 | 2026年10月28日", "description": "【今日主线】 1. 电网调节能力跃升：全国已建成虚拟电厂超 530 个，2030 年最大调节能力将突破 5000 万千瓦。 2. 促内需政策加速兑现：财政金融组合拳惠及企业 836 万家、居民 1.47 亿人次，民间投资和居民消费均超 2 万亿元。 3. 进口增速创四年新高：前三季度进口 16.74 万亿元、增长 22", "tag": "财经,外资,考公,深度解读,政策,申论,投资,央视,金融", "label": 1, "model_pred": 0}, {"id": "T14", "title": "2026年10月24日俄乌局势周总结", "description": "俄乌局势周总结", "tag": "一觉醒来发生啥,财经,人工智能,科技,信息gap,特朗普,信息,资讯,全球,新闻", "label": 0, "model_pred": 0}, {"id": "T15", "title": "郎咸平说：宏观数据微观感受，为何存在经济温差？", "description": "", "tag": "宏观,经济,财经,郎咸平", "label": 1, "model_pred": 0}, {"id": "T16", "title": "全球 AI 裁员大反转，一波返聘潮正在悄然上演！", "description": "", "tag": "人工智能,郎咸平,企业,互联网,全球,普通人", "label": 2, "model_pred": 1}, {"id": "T17", "title": "你的命不用找人算，做好这七点自然顺！", "description": "", "tag": "郎咸平,人生智慧,命理,认知,思考", "label": 1, "model_pred": 2}, {"id": "T18", "title": "《新闻联播》解读版 | 2026年11月14日", "description": "【今日主线】 1. 会议周收官：最后一次高官会14日在深圳开幕，领导人会议18日至19日接续。 2. 工地转正：10月工程机械开工率同比提高0.7个百分点，连续两月转正。 3. 果盘换挡：自亚太经济体进口农产品超1000亿美元，占进口总额一半左右。 【章节】 00:01 开场 00:08 亚太经合组织深圳会议周与创新合", "tag": "外资,财经,央视,金融,考公,深度解读,政策,申论,投资", "label": 0, "model_pred": 0}, {"id": "T19", "title": "美国导弹快打光了？特朗普否认！但五角大楼正在疯狂扩产", "description": "", "tag": "美国,热点观察局,五角大楼", "label": 0, "model_pred": 2}, {"id": "T20", "title": "2028美国总统争夺提前打响！万斯悬了？ 共和党挑战者伺机而动！", "description": "", "tag": "热点观察局,万斯,特朗普,美国", "label": 1, "model_pred": 2}];
+const LABELS = ["0 低效","1 常规","2 爆款"];
+let S = {start:null, phase:1, records:{}, phase2Start:null, finish:null};
+function now(){return new Date().toISOString();}
+function ts(){return new Date().toLocaleString('zh-CN',{hour12:false});}
+function save(){localStorage.setItem('blindtest_v2',JSON.stringify(S));}
+function load(){try{const x=JSON.parse(localStorage.getItem('blindtest_v2'));if(x&&x.records)S=x;}catch(e){}}
+load();
+if(!S.start){S.start=now();save();}
+document.getElementById('startTime').textContent=ts(new Date(S.start));
+function rec(id){return S.records[id]||(S.records[id]={});}
+function render(){
+  const stage=document.getElementById('stage1');stage.innerHTML='';
+  SAMPLES.forEach((s,i)=>{
+    const r=rec(s.id);
+    const el=document.createElement('div');el.className='card';
+    el.innerHTML=`<div><span class="pill mono">${s.id}</span><span class="item-title"></span></div>
+      <div class="meta"></div><div class="opts"></div><div class="meta stamp"></div>`;
+    el.querySelector('.item-title').textContent=s.title;
+    el.querySelector('.meta').textContent=(s.description||'')+(s.tag?' ｜ 标签：'+s.tag:'');
+    LABELS.forEach((lb,j)=>{
+      const b=document.createElement('button');b.className='opt'+(r.human===j?' sel':'');b.textContent=lb;
+      b.onclick=()=>{const q=rec(s.id);q.human=j;q.human_ts=now();q.human_ms=Date.now()-new Date(S.start).getTime();save();render();};
+      el.querySelector('.opts').appendChild(b);
+    });
+    el.querySelector('.stamp').textContent=r.human?('人工作答时间：'+r.human_ts):'未作答';
+    stage.appendChild(el);
+  });
+  const done=SAMPLES.filter(s=>rec(s.id).human!==undefined).length;
+  document.getElementById('progress').textContent=done+'/20';
+  document.getElementById('goStage2').disabled=done<20;
+  if(S.phase===2)renderStage2();
+}
+function renderStage2(){
+  document.getElementById('stage1').style.display='none';
+  document.getElementById('stage2').style.display='block';
+  const box=document.getElementById('stage2');box.innerHTML='';
+  SAMPLES.forEach(s=>{
+    const r=rec(s.id);
+    const el=document.createElement('div');el.className='card';
+    el.innerHTML=`<div><span class="pill mono">${s.id}</span><span class="item-title"></span></div>
+      <div class="meta"></div><div style="margin-top:8px"></div><div class="opts"></div><div class="meta stamp"></div>`;
+    el.querySelector('.item-title').textContent=s.title;
+    el.querySelector('.meta').textContent=(s.description||'')+(s.tag?' ｜ 标签：'+s.tag:'');
+    el.querySelector('div[style]').innerHTML=`<span class="badge">模型建议：${LABELS[s.model_pred]}</span> &nbsp; 你纯人工选择了：<b>${LABELS[r.human]}</b>`;
+    LABELS.forEach((lb,j)=>{
+      const b=document.createElement('button');b.className='opt'+(r.final===j?' sel':'');b.textContent=lb;
+      b.onclick=()=>{const q=rec(s.id);q.final=j;q.final_ts=now();q.final_ms=Date.now()-new Date(S.phase2Start).getTime();q.agree_model=(j===s.model_pred);q.changed=(j!==q.human);save();renderStage2();summary();};
+      el.querySelector('.opts').appendChild(b);
+    });
+    el.querySelector('.stamp').textContent=r.final?('重判时间：'+r.final_ts+' ｜ '+(r.changed?'已改判':'维持原判')):'未重判';
+    box.appendChild(el);
+  });
+  summary();
+}
+function summary(){
+  const h=SAMPLES.filter(s=>rec(s.id).human!==undefined);
+  const f=SAMPLES.filter(s=>rec(s.id).final!==undefined);
+  const ah=h.filter(s=>rec(s.id).human===s.label).length;
+  const af=f.filter(s=>rec(s.id).final===s.label).length;
+  const am=SAMPLES.filter(s=>s.model_pred===s.label).length;
+  const usage=f.filter(s=>rec(s.id).final===s.model_pred).length;
+  const hms=h.reduce((a,s)=>a+(rec(s.id).human_ms||0),0)/Math.max(1,h.length)/1000;
+  const fms=f.reduce((a,s)=>a+(rec(s.id).final_ms||0),0)/Math.max(1,f.length)/1000;
+  document.getElementById('summary').innerHTML=`<table>
+    <tr><th>阶段</th><th>正确/总数</th><th>准确率</th><th>平均单条耗时</th></tr>
+    <tr><td>纯人工</td><td>${ah}/${h.length}</td><td>${(ah/Math.max(1,h.length)*100).toFixed(1)}%</td><td>${hms.toFixed(1)} 秒</td></tr>
+    <tr><td>模型辅助重判</td><td>${af}/${f.length}</td><td>${(af/Math.max(1,f.length)*100).toFixed(1)}%</td><td>${fms.toFixed(1)} 秒</td></tr>
+    <tr><td>模型单独</td><td>${am}/${SAMPLES.length}</td><td>${(am/SAMPLES.length*100).toFixed(1)}%</td><td>—</td></tr>
+    </table><p class="muted">模型建议采纳率：${usage}/${f.length}；改判条数：${f.filter(s=>rec(s.id).changed).length}</p>`;
+  document.getElementById('finishCard').style.display=f.length?'block':'none';
+}
+function exportCSV(){
+  const head=['编号','真实标签','模型建议','纯人工判定','纯人工时间戳','纯人工耗时ms','最终判定','重判时间戳','重判耗时ms','是否改判','是否采纳模型'];
+  const lines=[head.join(',')];
+  SAMPLES.forEach(s=>{const r=rec(s.id);lines.push([s.id,s.label,s.model_pred,r.human??'',r.human_ts||'',r.human_ms??'',r.final??'',r.final_ts||'',r.final_ms??'',r.changed?'是':'否',r.agree_model?'是':'否'].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(','));});
+  const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='盲测原始凭证_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.csv';a.click();
+}
+document.getElementById('goStage2').onclick=()=>{
+  S.phase=2;S.phase2Start=now();save();
+  document.getElementById('stageName').textContent='阶段二：查看模型建议并重判';
+  renderStage2();
+};
+render();
+</script>
+<div class="card" id="stage2Gate" style="display:none"></div>
+</body></html>
