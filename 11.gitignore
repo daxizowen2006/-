@@ -1,0 +1,12 @@
+data_raw/
+wheels/
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+*.zip
+*.whl
+*.png.tmp
+.env
+*.key
+*.pem
